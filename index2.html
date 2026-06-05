@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LogiMouse 3 - Desafio de Lógica Extrema</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600;700&family=Poppins:wght@400;600;800;900&display=swap');
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #0b0f19;
+            color: #f1f5f9;
+            user-select: none;
+        }
+
+        .code-font {
+            font-family: 'Fira Code', monospace;
+        }
+
+        /* Tabuleiro e Células */
+        .grid-cell {
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(51, 65, 85, 0.5);
+            background-color: #111827;
+            position: relative;
+            transition: background-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .grid-cell:hover {
+            background-color: #1f2937;
+        }
+
+        .cell-wall { 
+            background: linear-gradient(135deg, #3b4252 0%, #2e3440 100%);
+            border: 1px solid #4c566a;
+            box-shadow: inset 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+        }
+        
+        /* Sprite do Ratinho e Direções */
+        .mouse-sprite {
+            width: 85%;
+            height: 85%;
+            transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3));
+        }
+
+        .dir-up { transform: rotate(0deg); }
+        .dir-right { transform: rotate(90deg); }
+        .dir-down { transform: rotate(180deg); }
+        .dir-left { transform: rotate(270deg); }
+
+        /* Animações e Elementos de Gameplay */
+        .cheese { font-size: 2.2rem; animation: pulseCheese 1s infinite alternate; }
+        .cat { font-size: 2.2rem; animation: patrolCat 1.5s ease-in-out infinite alternate; }
+
+        @keyframes pulseCheese {
+            from { transform: scale(0.9) rotate(-5deg); filter: drop-shadow(0 0 4px rgba(245,158,11,0.5)); }
+            to { transform: scale(1.1) rotate(5deg); filter: drop-shadow(0 0 12px rgba(245,158,11,0.8)); }
+        }
+
+        @keyframes patrolCat {
+            from { transform: translateY(-2px) scale(0.95); }
+            to { transform: translateY(2px) scale(1.05); }
+        }
+
+        /* Blocos de Algoritmo */
+        .repeat-block {
+            border: 2px dashed #8b5cf6;
+            background: rgba(139, 92, 246, 0.15);
+            border-radius: 14px;
+            padding: 8px;
+            display: inline-flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
+            margin: 4px;
+            transition: all 0.2s ease;
+        }
+
+        .if-block {
+            border: 2px dashed #f43f5e;
+            background: rgba(244, 63, 94, 0.15);
+            border-radius: 14px;
+            padding: 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin: 4px;
+            transition: all 0.2s ease;
+        }
+
+        .executing-highlight {
+            box-shadow: 0 0 0 3px #10b981 !important;
+            transform: scale(1.05);
+            background: rgba(16, 185, 129, 0.3) !important;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #111827;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #374151;
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-6xl mx-auto">
+        
+        <div class="flex justify-between items-center mb-4">
+            <h1 class="text-3xl font-black text-slate-100 flex items-center gap-3 tracking-tight">
+                <span class="bg-gradient-to-r from-orange-500 to-amber-500 text-transparent bg-clip-text">🐭 LOGIMOUSE 3</span>
+                <span class="text-xs bg-slate-800 text-slate-400 border border-slate-700 px-2 py-0.5 rounded-full uppercase tracking-widest font-semibold">Pro Edition</span>
+            </h1>
+            <select id="language-select" onchange="changeLanguage(this.value)" class="bg-slate-900 border border-slate-800 text-slate-300 px-4 py-2 rounded-xl text-xs font-bold shadow-lg outline-none cursor-pointer focus:border-amber-500 transition-colors">
+                <option value="pt">🇧🇷 Português (BR)</option>
+                <option value="en">🇺🇸 English</option>
+                <option value="es">🇪🇸 Español</option>
+            </select>
+        </div>
+
+        <header class="mb-6 flex flex-col sm:flex-row items-center justify-between gap-4 p-5 bg-slate-900/90 rounded-3xl border border-slate-800/80 shadow-2xl backdrop-blur-md">
+            <div class="flex flex-col text-center sm:text-left">
+                <p class="text-slate-500 text-xs font-bold uppercase tracking-widest" id="header-subtitle">Modo Competitivo de Alta Performance</p>
+                <div id="level-display" class="text-xl font-black text-amber-500 mt-1">
+                    Fase 1 (Matriz 8x8)
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <div class="bg-emerald-950/80 text-emerald-400 px-6 py-3 rounded-2xl font-black text-sm border border-emerald-800/60 shadow-inner flex items-center gap-2">
+                    <span id="lang-score-lbl">PONTOS</span>: 
+                    <span id="score-display" class="text-white text-lg font-mono">0</span>
+                </div>
+            </div>
+        </header>
+
+        <div id="main-game" class="grid grid-cols-1 lg:grid-cols-[1.1fr,1.3fr] gap-8 items-start">
+            
+            <!-- Coluna Esquerda: Tabuleiro, Legendas e Líderes -->
+            <div class="flex flex-col items-center space-y-6">
+                <!-- Tabuleiro -->
+                <div id="board-container" class="bg-slate-950 p-4 rounded-3xl shadow-2xl inline-block border-2 border-slate-800/80 relative overflow-hidden group">
+                    <div class="absolute inset-0 bg-gradient-to-tr from-amber-500/5 to-transparent pointer-events-none"></div>
+                    <div id="board" class="grid gap-1"></div>
+                </div>
+                
+                <!-- Legendas -->
+                <div class="flex flex-wrap justify-center gap-4 text-xs font-bold text-slate-400 bg-slate-900/60 px-5 py-3 rounded-2xl border border-slate-800/80 w-full max-w-[452px]">
+                    <div class="flex items-center gap-2"><div class="w-4 h-4 bg-slate-700 rounded-md border border-slate-500"></div> <span id="legend-wall">Parede</span></div>
+                    <div class="flex items-center gap-2">🐱 <span id="legend-cat">Gato (Evitar)</span></div>
+                    <div class="flex items-center gap-2">🧀 <span id="legend-target">Objetivo</span></div>
+                </div>
+
+                <!-- Placar de Líderes -->
+                <div class="w-full max-w-[452px] leaderboard-gradient border border-slate-800/80 bg-slate-900/40 rounded-3xl p-6 shadow-2xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-slate-300 font-black text-sm uppercase tracking-wider flex items-center gap-2">
+                            <span>🏆</span> <span id="lbl-leaderboard">PODIUM: Melhores Programadores</span>
+                        </h3>
+                        <span class="text-[10px] text-amber-400 font-bold tracking-widest bg-amber-950/40 px-2.5 py-1 rounded-lg border border-amber-800/50 uppercase">Global</span>
+                    </div>
+                    <div id="leaderboard-list" class="space-y-3">
+                        <!-- Carregando... -->
+                        <div class="animate-pulse space-y-3 py-2">
+                            <div class="h-10 bg-slate-800/50 rounded-xl"></div>
+                            <div class="h-10 bg-slate-800/50 rounded-xl"></div>
+                            <div class="h-10 bg-slate-800/50 rounded-xl"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Coluna Direita: Caixa de Ferramentas, Algoritmo e Execução -->
+            <div class="space-y-6">
+                <!-- Caixa de Ferramentas -->
+                <div class="bg-slate-900/85 border border-slate-800 p-6 rounded-3xl shadow-2xl backdrop-blur-md">
+                    <h3 class="text-xs font-black text-slate-500 uppercase tracking-widest mb-4 flex items-center gap-2" id="lbl-commands">
+                        <span class="w-2 h-2 bg-amber-500 rounded-full animate-ping"></span> Caixa de Ferramentas
+                    </h3>
+                    <div class="grid grid-cols-4 gap-4 mx-auto">
+                        <!-- Mover -->
+                        <button onclick="addCommand('move')" class="command-btn bg-blue-600 hover:bg-blue-500 text-white h-16 rounded-2xl shadow-lg hover:shadow-blue-600/20 flex flex-col items-center justify-center col-span-2 border border-blue-500/30 gap-1 transform active:scale-95 transition-all">
+                            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                            <span class="text-[10px] font-black tracking-wider uppercase opacity-80" id="tool-move">Mover</span>
+                        </button>
+                        
+                        <!-- Girar Esquerda -->
+                        <button onclick="addCommand('rotateLeft')" class="command-btn bg-amber-600 hover:bg-amber-500 text-white h-16 rounded-2xl shadow-lg hover:shadow-amber-600/20 flex flex-col items-center justify-center border border-amber-500/30 gap-1 transform active:scale-95 transition-all">
+                            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+                            <span class="text-[10px] font-black tracking-wider uppercase opacity-80" id="tool-left">Girar Esq</span>
+                        </button>
+                        
+                        <!-- Girar Direita -->
+                        <button onclick="addCommand('rotateRight')" class="command-btn bg-amber-600 hover:bg-amber-500 text-white h-16 rounded-2xl shadow-lg hover:shadow-amber-600/20 flex flex-col items-center justify-center border border-amber-500/30 gap-1 transform active:scale-95 transition-all">
+                            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+                            <span class="text-[10px] font-black tracking-wider uppercase opacity-80" id="tool-right">Girar Dir</span>
+                        </button>
+                        
+                        <!-- Laço Repetir -->
+                        <button id="repeat-btn" onclick="toggleRepeat()" class="command-btn bg-purple-600 hover:bg-purple-500 text-white h-14 rounded-2xl shadow-lg hover:shadow-purple-600/20 flex flex-col items-center justify-center col-span-2 gap-1 text-center font-black text-xs px-2 border border-purple-500/30 transition-all">
+                            <div id="repeat-btn-content" class="flex items-center gap-1.5">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3"><path d="M21 21v-3.7a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V21"/><circle cx="12" cy="7" r="4"/></svg>
+                                <span id="btn-lbl-repeat">REPETIR [X] VEZES</span>
+                            </div>
+                        </button>
+
+                        <!-- Fechar Laço Dinâmico -->
+                        <button id="close-repeat-btn" onclick="closeActiveRepeat()" class="command-btn bg-rose-600 hover:bg-rose-500 text-white h-14 rounded-2xl shadow-lg flex flex-col items-center justify-center col-span-2 gap-1 text-center font-black text-xs px-2 border border-rose-500/30 hidden animate-bounce">
+                            <div class="flex items-center gap-1.5">
+                                <span>FECHAR LAÇO</span>
+                            </div>
+                        </button>
+
+                        <!-- Condicional SE -->
+                        <button id="if-btn" onclick="addIfCommand()" class="command-btn bg-rose-600 hover:bg-rose-500 text-white h-14 rounded-2xl shadow-lg hover:shadow-rose-600/20 flex flex-col items-center justify-center col-span-4 gap-1 text-center font-black text-xs px-2 border border-rose-500/30 transition-all">
+                            <div class="flex items-center gap-1.5">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                                <span id="btn-lbl-if">CONDICIONAL (SE)</span>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Painel de Algoritmo Real -->
+                <div class="bg-slate-950 p-6 rounded-3xl border border-slate-800/80 relative shadow-2xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-slate-500 text-[10px] font-black uppercase tracking-widest flex items-center gap-2" id="lbl-algorithm">
+                            <span class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span> Algoritmo em Execução
+                        </h2>
+                        <button onclick="clearProgram()" class="text-rose-400 hover:text-rose-300 text-[10px] font-black uppercase tracking-wider transition-colors" id="lbl-clear">Limpar Tudo</button>
+                    </div>
+                    
+                    <!-- Linha de código horizontal que envolve e quebra perfeitamente para linhas de baixo de forma natural -->
+                    <div id="program-list" class="flex flex-row flex-wrap gap-2.5 min-h-[140px] mb-6 p-4 bg-slate-900/60 rounded-2xl border border-slate-800 items-start content-start overflow-y-auto max-h-[300px]"></div>
+                    
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-t border-slate-900 pt-4">
+                        <div class="text-slate-400 text-xs font-bold">
+                            <span id="lbl-blocks">Blocos</span>: <span id="block-count" class="text-white text-sm font-mono">0</span> 
+                            <span class="mx-2 text-slate-800">|</span> 
+                            <span id="lbl-expected">Eficiência Ideal</span>: <span id="max-eff-display" class="text-emerald-400 text-sm font-mono">--</span>
+                        </div>
+                        <button id="run-btn" onclick="runProgram()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-8 py-3.5 rounded-xl shadow-xl hover:shadow-emerald-500/20 transition-all disabled:opacity-20 active:scale-95 text-sm uppercase tracking-wider">
+                            EXECUTAR 🚀
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Selo de Vitória Completa do Jogo -->
+        <div id="seal-screen" class="hidden max-w-2xl mx-auto bg-slate-900 p-10 rounded-[40px] shadow-2xl text-center border border-indigo-500/20">
+            <div class="seal-gradient w-32 h-32 rounded-full mx-auto mb-8 flex items-center justify-center shadow-2xl border-4 border-indigo-500/30">
+                <span class="text-6xl">🏆</span>
+            </div>
+            <h2 class="text-4xl font-extrabold text-slate-100 mb-4" id="seal-congrats-title">LogiMouse 3: Concluído!</h2>
+            <p id="seal-welcome" class="text-slate-400 mb-8 text-lg leading-relaxed"></p>
+            
+            <div class="grid grid-cols-2 gap-4 mb-8">
+                <div class="bg-orange-950/40 border border-orange-500/20 p-5 rounded-3xl">
+                    <p class="text-xs font-bold text-orange-400 uppercase tracking-widest mb-1" id="seal-lbl-score">Pontuação Total</p>
+                    <p id="final-score" class="text-4xl font-extrabold text-orange-500 font-mono">0</p>
+                </div>
+                <div class="bg-emerald-950/40 border border-emerald-500/20 p-5 rounded-3xl">
+                    <p class="text-xs font-bold text-emerald-400 uppercase tracking-widest mb-1" id="seal-lbl-title">Título Conquistado</p>
+                    <p class="text-lg font-extrabold text-emerald-400 leading-tight" id="seal-val-title">Grande Mestre de Sistemas</p>
+                </div>
+            </div>
+
+            <div class="text-left bg-slate-950/80 p-6 rounded-3xl mb-8 border border-slate-800">
+                <h4 class="font-bold text-indigo-400 mb-3 uppercase tracking-wider text-xs" id="seal-lbl-skills">Competências Certificadas:</h4>
+                <ul class="text-slate-300 text-sm space-y-2.5" id="seal-skills-list">
+                    <li>✅ Otimização Extrema de Código</li>
+                    <li>✅ Alinhamento de Aninhamento de Laços</li>
+                    <li>✅ Lógica Condicional Avançada e Ramificada</li>
+                    <li>✅ Engenharia de Resolução de Labirintos</li>
+                </ul>
+            </div>
+            
+            <button onclick="location.reload()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-5 rounded-2xl font-bold text-lg hover:shadow-lg transition-all" id="seal-restart-btn">Jogar Novamente</button>
+        </div>
+
+        <!-- Modal Global de Informações -->
+        <div id="modal" class="fixed inset-0 bg-slate-950/90 hidden flex items-center justify-center p-4 z-50 backdrop-blur-md">
+            <div class="bg-slate-900 border border-slate-800 rounded-[40px] p-10 max-w-sm w-full text-center shadow-2xl scale-95 transition-transform">
+                <div id="modal-emoji" class="text-7xl mb-6"></div>
+                <h3 id="modal-title" class="text-3xl font-black text-slate-100 mb-2"></h3>
+                <p id="modal-text" class="text-slate-400 mb-6 text-sm leading-relaxed"></p>
+                
+                <div id="name-input-container" class="hidden mb-6">
+                    <input type="text" id="player-name" placeholder="Escreva seu nome" class="w-full p-4 bg-slate-950 border-2 border-slate-800 rounded-2xl text-white focus:border-indigo-500 outline-none text-center font-bold text-xl placeholder-slate-700">
+                </div>
+
+                <button onclick="handleModalBtn()" id="modal-btn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-4 rounded-2xl shadow-lg transition-all uppercase tracking-wider text-sm"></button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Configuração segura do Firebase
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'logimouse3-prod';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' 
+            ? JSON.parse(__firebase_config) 
+            : {
+                apiKey: "mock-key",
+                authDomain: "mock-domain.firebaseapp.com",
+                projectId: "mock-project",
+                storageBucket: "mock-bucket.appspot.com",
+                messagingSenderId: "mock-sender",
+                appId: "mock-app-id"
+            };
+
+        let useFirebase = true;
+        let db, auth;
+        try {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+        } catch(e) {
+            console.warn("Firebase desativado. Modo de armazenamento local ativo.", e);
+            useFirebase = false;
+        }
+
+        let leaderboard = [];
+
+        // --- SISTEMA DE SINTETIZADOR DE ÁUDIO RETRÔ (Sons Sem Arquivos Externos) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            try {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'click') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(400, now);
+                    osc.frequency.exponentialRampToValueAtTime(800, now + 0.05);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+                    osc.start(now);
+                    osc.stop(now + 0.05);
+                } else if (type === 'step') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.setValueAtTime(220, now + 0.05);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                } else if (type === 'crash') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(200, now);
+                    osc.frequency.exponentialRampToValueAtTime(40, now + 0.3);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } else if (type === 'success') {
+                    // Fast major arpeggio
+                    osc.type = 'square';
+                    const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                    notes.forEach((freq, idx) => {
+                        const noteTime = now + (idx * 0.08);
+                        osc.frequency.setValueAtTime(freq, noteTime);
+                    });
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.setValueAtTime(0.15, now + 0.25);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                } else if (type === 'victory') {
+                    // Celebratory fanfare
+                    osc.type = 'square';
+                    const notes = [523.25, 523.25, 523.25, 523.25, 659.25, 587.33, 659.25, 783.99, 1046.50];
+                    const durations = [0.1, 0.1, 0.1, 0.2, 0.2, 0.1, 0.1, 0.2, 0.5];
+                    let currentOffset = 0;
+                    
+                    notes.forEach((freq, idx) => {
+                        const noteTime = now + currentOffset;
+                        osc.frequency.setValueAtTime(freq, noteTime);
+                        currentOffset += durations[idx];
+                    });
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + currentOffset);
+                    osc.start(now);
+                    osc.stop(now + currentOffset);
+                }
+            } catch (e) {
+                console.log("Audio not allowed yet.", e);
+            }
+        }
+
+        // --- SISTEMA DE TRADUÇÃO (i18n) ---
+        const translations = {
+            pt: {
+                title: "LogiMouse 3 - Desafio Extremo",
+                score: "PONTOS",
+                headerSubtitle: "Modo Competitivo de Alta Performance",
+                legendWall: "Parede",
+                legendCat: "Gato (Cuidado!)",
+                legendTarget: "Objetivo",
+                btnRepeat: "REPETIR [X] VEZES",
+                btnIf: "CONDITIONAL (SE)",
+                algorithm: "Algoritmo em Execução",
+                clear: "Limpar Tudo",
+                blocks: "Blocos",
+                expected: "Eficiência Ideal",
+                execute: "EXECUTAR 🚀",
+                sealCongratsTitle: "LogiMouse 3: Concluído!",
+                sealLblScore: "Pontuação Total",
+                sealLblTitle: "Título Conquistado",
+                sealValTitle: "Grande Mestre em Lógica de Software",
+                sealLblSkills: "Competências Certificadas:",
+                sealSkills: [
+                    "✅ Otimização Extrema de Código (Eficiência Máxima)",
+                    "✅ Lógica de Aninhamento de Laços Complexos (Multi-Stack)",
+                    "✅ Tomada de Decisão Condicional Ramificada",
+                    "✅ Engenharia de Software Aplicada a Resolução de Labirintos"
+                ],
+                sealRestart: "Jogar Novamente",
+                placeholderName: "Escreva seu nome",
+                errorCat: "O gato pegou você! 🐱",
+                errorWall: "O rato bateu na parede! 💥",
+                winLevelTitle: "SOLUÇÃO EXCELENTE!",
+                winLevelText: "Caminho limpo e logicamente consistente!\nPontos da fase: ",
+                nextLevelBtn: "PRÓXIMO DESAFIO ➔",
+                tryAgainTitle: "Erro no Código!",
+                tryAgainText: "O mouse não alcançou o queijo ou bateu.",
+                tryAgainBtn: "CORRIGIR ALGORITMO",
+                finalWinTitle: "MIND MASTER!",
+                finalWinText: "Você dominou todos os 15 labirintos extremos de engenharia do LogiMouse 3!",
+                finalWinBtn: "PUBLICAR MEU NOME NO RECORDES",
+                condWall: "Se Parede à frente",
+                condCat: "Se Gato à frente",
+                condClear: "Se Livre à frente",
+                actMove: "Mover",
+                actLeft: "Girar Esquerda",
+                actRight: "Girar Direita",
+                lblLeaderboard: "PODIUM: Melhores Programadores",
+                btnCloseRepeat: "FECHAR LAÇO"
+            },
+            en: {
+                title: "LogiMouse 3 - Extreme Challenge",
+                score: "SCORE",
+                headerSubtitle: "High-Performance Competitive Mode",
+                legendWall: "Wall",
+                legendCat: "Cat (Watch out!)",
+                legendTarget: "Target",
+                btnRepeat: "REPEAT [X] TIMES",
+                btnIf: "CONDITIONAL BLOCK (IF)",
+                algorithm: "Executing Algorithm",
+                clear: "Clear All",
+                blocks: "Blocks",
+                expected: "Ideal Efficiency",
+                execute: "RUN 🚀",
+                sealCongratsTitle: "LogiMouse 3: Completed!",
+                sealLblScore: "Total Score",
+                sealLblTitle: "Title Achieved",
+                sealValTitle: "Grand Software Logic Master",
+                sealLblSkills: "Certified Competencies:",
+                sealSkills: [
+                    "✅ Extreme Code Optimization (Max Efficiency)",
+                    "✅ Nested Loops Logic (Multi-Stack Loops)",
+                    "✅ Branching Conditional Logic Decision-Making",
+                    "✅ Software Engineering Applied to Maze Solutions"
+                ],
+                sealRestart: "Play Again",
+                placeholderName: "Write your name",
+                errorCat: "The cat caught you! 🐱",
+                errorWall: "The mouse hit a wall! 💥",
+                winLevelTitle: "EXCELLENT SOLUTION!",
+                winLevelText: "Clean and logically consistent algorithm!\nLevel points: ",
+                nextLevelBtn: "NEXT CHALLENGE ➔",
+                tryAgainTitle: "Code Error!",
+                tryAgainText: "The mouse didn't reach the cheese or crashed.",
+                tryAgainBtn: "FIX ALGORITHM",
+                finalWinTitle: "MIND MASTER!",
+                finalWinText: "You mastered all 15 highly complex software engineering mazes of LogiMouse 3!",
+                finalWinBtn: "PUBLISH MY SCORE",
+                condWall: "If Wall ahead",
+                condCat: "If Cat ahead",
+                condClear: "If Path Clear ahead",
+                actMove: "Move",
+                actLeft: "Turn Left",
+                actRight: "Turn Right",
+                lblLeaderboard: "LEADERBOARD: Top Programmers",
+                btnCloseRepeat: "CLOSE LOOP"
+            },
+            es: {
+                title: "LogiMouse 3 - Desafío Extremo",
+                score: "PUNTOS",
+                headerSubtitle: "Modo Competitivo de Alto Rendimiento",
+                legendWall: "Pared",
+                legendCat: "Gato (¡Cuidado!)",
+                legendTarget: "Objetivo",
+                btnRepeat: "REPETIR [X] VECES",
+                btnIf: "BLOQUE CONDICIONAL (SI)",
+                algorithm: "Algoritmo Ejecutando",
+                clear: "Limpiar Todo",
+                blocks: "Bloques",
+                expected: "Eficiencia Ideal",
+                execute: "EJECUTAR 🚀",
+                sealCongratsTitle: "LogiMouse 3: ¡Completado!",
+                sealLblScore: "Puntuación Total",
+                sealLblTitle: "Título Obtenido",
+                sealValTitle: "Gran Maestro de la Lógica de Software",
+                sealLblSkills: "Competencias Certificadas:",
+                sealSkills: [
+                    "✅ Optimización Extrema de Código (Máxima Eficiencia)",
+                    "✅ Lógica de Bucles Anidados (Multi-Pila)",
+                    "✅ Toma de Decisiones Condicionales Ramificadas",
+                    "✅ Ingeniería de Software Aplicada a Laberintos"
+                ],
+                sealRestart: "Jugar de Nuevo",
+                placeholderName: "Escribe tu nombre",
+                errorCat: "¡El gato te atrapó! 🐱",
+                errorWall: "¡El ratón chocó contra la pared! 💥",
+                winLevelTitle: "¡EXCELENTE SOLUCIÓN!",
+                winLevelText: "¡Algoritmo limpio y lógicamente consistente!\nPuntos del nivel: ",
+                nextLevelBtn: "SIGUIENTE DESAFÍO ➔",
+                tryAgainTitle: "¡Error en el código!",
+                tryAgainText: "El ratón no alcanzó el queso o chocó.",
+                tryAgainBtn: "CORREGIR ALGORITMO",
+                finalWinTitle: "MIND MASTER!",
+                finalWinText: "¡Completaste los 15 laberintos de ingeniería más complejos de LogiMouse 3!",
+                finalWinBtn: "PUBLICAR MI PUNTAJE",
+                condWall: "Si Pared al frente",
+                condCat: "Si Gato al frente",
+                condClear: "Si Libre al frente",
+                actMove: "Mover",
+                actLeft: "Girar Izquierda",
+                actRight: "Girar Derecha",
+                lblLeaderboard: "PODIO: Mejores Programadores",
+                btnCloseRepeat: "CERRAR BUCLE"
+            }
+        };
+
+        let currentLang = 'pt';
+        let currentLevelIndex = 0;
+        let totalScore = 0;
+        let isRunning = false;
+        let program = [];
+        let recordingStack = []; // Pilha de comandos atualmente abertos para o sistema de aninhamento infinito
+        let mouseState = { x: 0, y: 0, dir: 'up' };
+
+        const dirs = ['up', 'right', 'down', 'left'];
+
+        // --- DESIGN DOS NÍVEIS (Matriz 8x8 Fixa, Dificuldade Crescente) ---
+        // Níveis 1 a 3 foram projetados para serem extremamente divertidos e introduzirem as mecânicas.
+        // Nível 4 foi completamente corrigido e possui uma rota de escape perfeita livre de bloqueios erráticos.
+        const levels = [
+            // Fase 1: Desvio simples de uma barreira linear
+            { size: 8, mouse: [0, 7, 'up'], cheese: [7, 7], walls: [[3,7],[3,6],[3,5],[3,4],[3,3],[3,2],[3,1]], cats: [], minBlocks: 3 },
+            // Fase 2: Introdução ao Loop
+            { size: 8, mouse: [0, 7, 'right'], cheese: [7, 7], walls: [[2,7],[2,6],[2,5],[2,4],[2,3],[2,2],[5,0],[5,1],[5,2],[5,3],[5,4],[5,5]], cats: [], minBlocks: 3 },
+            // Fase 3: Escadaria com paredes limpas
+            { size: 8, mouse: [0, 7, 'up'], cheese: [7, 0], walls: [[1,1],[1,2],[1,3],[1,4],[1,5],[1,6],[1,7],[3,0],[3,1],[3,2],[3,3],[3,4],[3,5],[3,6]], cats: [], minBlocks: 4 },
+            // Fase 4: O Corredor das Sentinelas (CORRIGIDA - caminho perfeito e fluido pela linha y=4 livre de bugs)
+            { size: 8, mouse: [0, 7, 'up'], cheese: [7, 0], walls: [[1,1],[1,2],[1,3],[1,4],[1,5],[1,6],[1,7],[3,0],[3,1],[3,2],[3,3],[3,5],[3,6],[3,7],[5,1],[5,2],[5,3],[5,4],[5,5],[5,6],[5,7]], cats: [[2, 5]], minBlocks: 6 },
+            // Fase 5: Bloqueio Diagonal Rígido
+            { size: 8, mouse: [0, 0, 'right'], cheese: [7, 7], walls: [[1,0],[2,1],[3,2],[4,3],[5,4],[6,5],[7,6]], cats: [], minBlocks: 5 },
+            // Fase 6: Labirinto Ampulheta
+            { size: 8, mouse: [0, 7, 'up'], cheese: [7, 7], walls: [[0,3],[1,3],[2,3],[3,3],[4,4],[5,4],[6,4],[7,4]], cats: [[3, 2], [4, 5]], minBlocks: 6 },
+            // Fase 7: Laço Triplo com Perigos de Patrulha
+            { size: 8, mouse: [0, 7, 'up'], cheese: [7, 0], walls: [[1,1],[1,3],[1,5],[1,7],[3,0],[3,2],[3,4],[3,6],[5,1],[5,3],[5,5],[5,7]], cats: [[2, 4], [4, 2]], minBlocks: 7 },
+            // Fase 8: Fortaleza Circular
+            { size: 8, mouse: [0, 0, 'right'], cheese: [4, 4], walls: [[1,1],[1,2],[1,3],[1,4],[1,5],[1,6],[6,1],[6,2],[6,3],[6,4],[6,5],[6,6],[2,1],[3,1],[4,1],[5,1],[2,6],[3,6],[4,6],[5,6]], cats: [[3, 3]], minBlocks: 7 },
+            // Fase 9: Espiral de Teste Algorítmico
+            { size: 8, mouse: [0, 7, 'up'], cheese: [4, 3], walls: [[0,1],[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[6,2],[6,3],[6,4],[6,5],[6,6],[1,6],[2,6],[3,6],[4,6],[5,6],[1,2],[1,3],[1,4],[1,5],[4,3],[4,4],[4,5],[2,3],[3,3]], cats: [], minBlocks: 8 },
+            // Fase 10: Portão Sentry Duplo
+            { size: 8, mouse: [0, 7, 'up'], cheese: [7, 0], walls: [[2,0],[2,1],[2,2],[2,4],[2,5],[2,6],[2,7],[4,0],[4,1],[4,2],[4,3],[4,5],[4,6],[4,7]], cats: [[2, 3], [4, 4]], minBlocks: 6 },
+            // Fase 11: Labirinto Desconectado de Alta Complexidade
+            { size: 8, mouse: [0, 7, 'up'], cheese: [7, 7], walls: [[1,0],[1,1],[1,2],[2,4],[2,5],[2,6],[3,1],[3,2],[4,5],[4,6],[5,1],[5,2],[6,5],[6,6]], cats: [[3, 3], [4, 1]], minBlocks: 8 },
+            // Fase 12: Grid Divisório de Engenharia
+            { size: 8, mouse: [0, 4, 'right'], cheese: [7, 4], walls: [[1,0],[1,1],[1,2],[1,4],[1,5],[1,6],[1,7],[3,0],[3,1],[3,2],[3,3],[3,5],[3,6],[3,7],[5,0],[5,1],[5,2],[5,3],[5,4],[5,6],[5,7]], cats: [], minBlocks: 7 },
+            // Fase 13: Caminho da Serpente de Gatos
+            { size: 8, mouse: [0, 7, 'up'], cheese: [7, 7], walls: [[1,1],[1,2],[1,3],[1,4],[1,5],[1,6],[3,1],[3,2],[3,3],[3,4],[3,5],[3,6],[5,1],[5,2],[5,3],[5,4],[5,5],[5,6]], cats: [[2, 1], [4, 6], [6, 2]], minBlocks: 9 },
+            // Fase 14: Salão Fortificado
+            { size: 8, mouse: [0, 0, 'down'], cheese: [7, 7], walls: [[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6],[3,1],[3,2],[3,3],[3,4],[3,5],[3,6],[3,7],[5,0],[5,1],[5,2],[5,3],[5,4],[5,5],[5,6],[6,0],[7,0]], cats: [[2, 3], [4, 4]], minBlocks: 10 },
+            // Fase 15: O Labirinto Final
+            { size: 8, mouse: [0, 7, 'up'], cheese: [7, 0], walls: [[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6],[3,1],[3,2],[3,3],[3,4],[3,5],[3,6],[3,7],[5,0],[5,1],[5,2],[5,3],[5,4],[5,5],[5,6],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]], cats: [[2, 2], [4, 4], [6, 6]], minBlocks: 11 }
+        ];
+
+        const icons = {
+            move: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 7-7 7 7M12 19V5"/></svg>`,
+            rotateLeft: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>`,
+            rotateRight: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3"><path d="m15 14 5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>`
+        };
+
+        // --- INICIALIZAÇÃO E PERSISTÊNCIA ---
+        async function authenticateAndLoad() {
+            if (!useFirebase) {
+                loadMockScores();
+                return;
+            }
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                loadScores();
+            } catch (e) {
+                console.error("Autenticação indisponível. Inicializando modo Offline.", e);
+                useFirebase = false;
+                loadMockScores();
+            }
+        }
+
+        async function loadScores() {
+            if (!useFirebase) return;
+            try {
+                const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'scores');
+                const querySnapshot = await getDocs(colRef);
+                
+                leaderboard = [];
+                querySnapshot.forEach((doc) => {
+                    leaderboard.push({ id: doc.id, ...doc.data() });
+                });
+
+                leaderboard.sort((a, b) => b.score - a.score);
+                renderLeaderboard();
+            } catch (e) {
+                console.error("Erro no Firestore. Usando cache local.", e);
+                loadMockScores();
+            }
+        }
+
+        async function saveScore(name, finalScore) {
+            const uid = auth?.currentUser?.uid || crypto.randomUUID();
+            const scoreData = {
+                name: name || 'CoderMouse',
+                score: finalScore,
+                uid: uid,
+                timestamp: Date.now()
+            };
+
+            if (useFirebase) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'scores', uid);
+                    await setDoc(docRef, scoreData);
+                    await loadScores();
+                } catch(e) {
+                    console.error("Erro ao publicar pontuação.", e);
+                    saveMockScore(scoreData);
+                }
+            } else {
+                saveMockScore(scoreData);
+            }
+        }
+
+        function loadMockScores() {
+            try {
+                const stored = localStorage.getItem('logimouse3_scores');
+                leaderboard = stored ? JSON.parse(stored) : [
+                    { name: "Socrates_JS", score: 1450 },
+                    { name: "Ada_Lovelace", score: 1250 },
+                    { name: "Turing_Rat", score: 1100 }
+                ];
+                leaderboard.sort((a, b) => b.score - a.score);
+                renderLeaderboard();
+            } catch(e) {
+                leaderboard = [
+                    { name: "Socrates_JS", score: 1450 },
+                    { name: "Ada_Lovelace", score: 1250 },
+                    { name: "Turing_Rat", score: 1100 }
+                ];
+                renderLeaderboard();
+            }
+        }
+
+        function saveMockScore(data) {
+            leaderboard.push(data);
+            leaderboard.sort((a, b) => b.score - a.score);
+            try {
+                localStorage.setItem('logimouse3_scores', JSON.stringify(leaderboard));
+            } catch(e) {}
+            renderLeaderboard();
+        }
+
+        function renderLeaderboard() {
+            const list = document.getElementById('leaderboard-list');
+            list.innerHTML = '';
+            
+            const top3 = leaderboard.slice(0, 3);
+            const badges = ['🥇', '🥈', '🥉'];
+            const colors = ['text-amber-400', 'text-slate-350', 'text-amber-600'];
+
+            if (top3.length === 0) {
+                list.innerHTML = `<div class="text-xs text-slate-500 italic py-2 text-center">Nenhum recorde registrado ainda. Seja o primeiro!</div>`;
+                return;
+            }
+
+            top3.forEach((item, index) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-slate-950/60 border border-slate-800/60 rounded-2xl px-4 py-3 shadow-inner';
+                
+                row.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="text-xl">${badges[index] || '👤'}</span>
+                        <div>
+                            <p class="text-xs font-bold text-white tracking-wide">${item.name}</p>
+                            <p class="text-[9px] text-slate-500 font-bold uppercase tracking-wider">${index === 0 ? 'Mestre Absoluto' : index === 1 ? 'Mente Lógica' : 'Engenheiro'}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-sm font-mono font-extrabold ${colors[index] || 'text-slate-300'}">${item.score} pts</p>
+                    </div>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        // --- SISTEMA DE CONTROLE DE FLUXO E PILHA DE REPETIÇÃO ANINHADA (NESTING MULTI-STACK) ---
+        function getMouseSVG() {
+            return `
+            <svg class="mouse-sprite dir-${mouseState.dir}" viewBox="0 0 100 100">
+                <path d="M50 95 Q 60 110 70 95" fill="none" stroke="#64748b" stroke-width="3" />
+                <ellipse cx="50" cy="65" rx="28" ry="32" fill="#64748b" />
+                <circle cx="50" cy="40" r="18" fill="#94a3b8" />
+                <circle cx="32" cy="30" r="12" fill="#64748b" />
+                <circle cx="68" cy="30" r="12" fill="#64748b" />
+                <circle cx="43" cy="38" r="3" fill="#0f172a" />
+                <circle cx="57" cy="38" r="3" fill="#0f172a" />
+                <circle cx="50" cy="28" r="4" fill="#fb7185" />
+            </svg>`;
+        }
+
+        function changeLanguage(lang) {
+            currentLang = lang;
+            const t = translations[lang];
+            
+            document.getElementById('lang-score-lbl').innerText = t.score;
+            document.getElementById('header-subtitle').innerText = t.headerSubtitle;
+            document.getElementById('legend-wall').innerText = t.legendWall;
+            document.getElementById('legend-cat').innerText = t.legendCat;
+            document.getElementById('legend-target').innerText = t.legendTarget;
+            document.getElementById('btn-lbl-repeat').innerText = t.btnRepeat;
+            document.getElementById('btn-lbl-if').innerText = t.btnIf;
+            document.getElementById('lbl-algorithm').innerText = t.algorithm;
+            document.getElementById('lbl-clear').innerText = t.clear;
+            document.getElementById('lbl-blocks').innerText = t.blocks;
+            document.getElementById('lbl-expected').innerText = t.expected;
+            document.getElementById('run-btn').innerText = t.execute;
+            document.getElementById('lbl-leaderboard').innerText = t.lblLeaderboard;
+            
+            document.getElementById('seal-congrats-title').innerText = t.sealCongratsTitle;
+            document.getElementById('seal-lbl-score').innerText = t.sealLblScore;
+            document.getElementById('seal-lbl-title').innerText = t.sealLblTitle;
+            document.getElementById('seal-val-title').innerText = t.sealValTitle;
+            document.getElementById('seal-lbl-skills').innerText = t.sealLblSkills;
+            document.getElementById('seal-restart-btn').innerText = t.sealRestart;
+            document.getElementById('player-name').placeholder = t.placeholderName;
+            
+            const skillsUl = document.getElementById('seal-skills-list');
+            skillsUl.innerHTML = '';
+            t.sealSkills.forEach(skill => {
+                const li = document.createElement('li');
+                li.innerText = skill;
+                skillsUl.appendChild(li);
+            });
+
+            renderProgram();
+            initLevel();
+        }
+
+        function initLevel() {
+            if (currentLevelIndex >= levels.length) {
+                const t = translations[currentLang];
+                showModal(t.finalWinTitle, t.finalWinText, '🏆', t.finalWinBtn, true, true);
+                return;
+            }
+
+            const lvl = levels[currentLevelIndex];
+            mouseState = { x: lvl.mouse[0], y: lvl.mouse[1], dir: lvl.mouse[2] };
+            program = [];
+            recordingStack = [];
+            updateRepeatButtonState();
+            
+            document.getElementById('level-display').innerText = `Nível ${currentLevelIndex + 1} (Matriz 8x8)`;
+            document.getElementById('max-eff-display').innerText = lvl.minBlocks;
+            
+            renderBoard();
+            renderProgram();
+        }
+
+        function renderBoard() {
+            const lvl = levels[currentLevelIndex];
+            const board = document.getElementById('board');
+            board.style.gridTemplateColumns = `repeat(${lvl.size}, 1fr)`;
+            board.innerHTML = '';
+            
+            const boxSize = Math.min(window.innerWidth - 60, 420);
+            board.style.width = `${boxSize}px`;
+
+            for (let y = 0; y < lvl.size; y++) {
+                for (let x = 0; x < lvl.size; x++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'grid-cell';
+                    
+                    const isWall = lvl.walls.some(w => w[0] === x && w[1] === y);
+                    const isCat = lvl.cats.some(c => c[0] === x && c[1] === y);
+                    
+                    if (isWall) cell.classList.add('cell-wall');
+
+                    if (x === mouseState.x && y === mouseState.y) {
+                        cell.innerHTML = getMouseSVG();
+                    } else if (x === lvl.cheese[0] && y === lvl.cheese[1]) {
+                        cell.innerHTML = '<div class="cheese">🧀</div>';
+                    } else if (isCat) {
+                        cell.innerHTML = '<div class="cat">🐱</div>';
+                    }
+                    board.appendChild(cell);
+                }
+            }
+        }
+
+        // Retorna qual escopo/array de comandos é o ativo atualmente na pilha de gravação
+        function getActiveCommandList() {
+            if (recordingStack.length > 0) {
+                return recordingStack[recordingStack.length - 1];
+            }
+            return program;
+        }
+
+        function updateRepeatButtonState() {
+            const btnClose = document.getElementById('close-repeat-btn');
+            const btnRepeat = document.getElementById('repeat-btn');
+            const t = translations[currentLang];
+            
+            if (recordingStack.length > 0) {
+                btnClose.classList.remove('hidden');
+                btnClose.innerHTML = `
+                    <div class="flex items-center gap-1.5 animate-pulse">
+                        <span class="w-2.5 h-2.5 bg-rose-500 rounded-full"></span>
+                        <span>${t.btnCloseRepeat} (${recordingStack.length})</span>
+                    </div>
+                `;
+                btnRepeat.querySelector('span').innerText = `+ REPETIR (Ninho)`;
+            } else {
+                btnClose.classList.add('hidden');
+                btnRepeat.querySelector('span').innerText = t.btnRepeat;
+            }
+        }
+
+        function toggleRepeat() {
+            if (isRunning) return;
+            playSound('click');
+            const activeList = getActiveCommandList();
+            
+            // Cria um novo escopo de repetição e empilha sua lista de comandos na stack
+            const newRepeat = { type: 'repeat', commands: [], count: 2 };
+            activeList.push(newRepeat);
+            recordingStack.push(newRepeat.commands);
+            
+            updateRepeatButtonState();
+            renderProgram();
+        }
+
+        function closeActiveRepeat() {
+            if (isRunning) return;
+            playSound('click');
+            if (recordingStack.length > 0) {
+                recordingStack.pop();
+                updateRepeatButtonState();
+                renderProgram();
+            }
+        }
+
+        function addCommand(type) {
+            if (isRunning) return;
+            playSound('click');
+            const activeList = getActiveCommandList();
+            activeList.push({ type });
+            renderProgram();
+        }
+
+        function addIfCommand() {
+            if (isRunning) return;
+            playSound('click');
+            const activeList = getActiveCommandList();
+            activeList.push({ type: 'if', condition: 'wall', action: 'rotateRight' });
+            renderProgram();
+        }
+
+        function getCommandByPath(path) {
+            let target = program;
+            for (let i = 0; i < path.length; i++) {
+                if (i === path.length - 1) {
+                    return { parent: target, index: path[i], element: target[path[i]] };
+                }
+                target = target[path[i]].commands;
+            }
+            return null;
+        }
+
+        function updateNestedRepeatCount(pathStr, val) {
+            const path = pathStr.split(',').map(Number);
+            const res = getCommandByPath(path);
+            if (res) {
+                res.element.count = Math.max(1, parseInt(val) || 1);
+            }
+        }
+
+        function updateNestedIfCondition(pathStr, val) {
+            const path = pathStr.split(',').map(Number);
+            const res = getCommandByPath(path);
+            if (res) {
+                res.element.condition = val;
+            }
+        }
+
+        function updateNestedIfAction(pathStr, val) {
+            const path = pathStr.split(',').map(Number);
+            const res = getCommandByPath(path);
+            if (res) {
+                res.element.action = val;
+            }
+        }
+
+        function removeNestedCommand(path) {
+            if (isRunning) return;
+            playSound('click');
+            
+            // Reseta a gravação ativa para evitar conflitos de caminhos alterados
+            recordingStack = [];
+            updateRepeatButtonState();
+
+            const res = getCommandByPath(path);
+            if (res) {
+                res.parent.splice(res.index, 1);
+                renderProgram();
+            }
+        }
+
+        function clearProgram() {
+            if (isRunning) return;
+            playSound('click');
+            program = [];
+            recordingStack = [];
+            updateRepeatButtonState();
+            renderProgram();
+        }
+
+        function createCommandDOM(cmd, path) {
+            const t = translations[currentLang];
+            const pathStr = path.join(',');
+
+            if (cmd.type === 'repeat') {
+                const container = document.createElement('div');
+                container.className = 'repeat-block flex flex-wrap items-center gap-2 bg-purple-950/40 border border-purple-500/30 rounded-xl p-2.5 shadow-md';
+                container.id = `cmd-${pathStr}`;
+                
+                const label = document.createElement('div');
+                label.className = 'flex items-center gap-1 bg-purple-600 text-[10px] text-white px-2 py-1 rounded-lg font-bold shadow-sm';
+                label.innerHTML = `×<input type="number" min="1" max="9" value="${cmd.count || 2}" onchange="updateNestedRepeatCount('${pathStr}', this.value)" class="bg-slate-900 text-purple-300 w-7 rounded border border-purple-500/30 outline-none text-center font-bold font-mono">`;
+                container.appendChild(label);
+                
+                const subContainer = document.createElement('div');
+                subContainer.className = 'flex flex-wrap items-center gap-1.5 bg-purple-900/20 p-1.5 rounded-lg min-w-[40px] min-h-[36px] border border-purple-500/10';
+                
+                if (cmd.commands && cmd.commands.length > 0) {
+                    cmd.commands.forEach((sub, subIdx) => {
+                        subContainer.appendChild(createCommandDOM(sub, [...path, subIdx]));
+                    });
+                } else {
+                    subContainer.innerHTML = `<span class="text-[9px] text-purple-400/50 px-2 italic">Vazio</span>`;
+                }
+                container.appendChild(subContainer);
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'text-purple-400 hover:text-rose-500 font-bold ml-1 text-sm transition-colors';
+                deleteBtn.innerText = '✕';
+                deleteBtn.onclick = (e) => { e.stopPropagation(); removeNestedCommand(path); };
+                container.appendChild(deleteBtn);
+
+                return container;
+            } else if (cmd.type === 'if') {
+                const container = document.createElement('div');
+                container.className = 'if-block flex items-center gap-2 bg-rose-950/40 border border-rose-500/30 rounded-xl p-2.5 shadow-md';
+                container.id = `cmd-${pathStr}`;
+
+                const configSection = document.createElement('div');
+                configSection.className = 'flex items-center gap-1.5 flex-wrap text-xs text-rose-300 font-bold';
+                configSection.innerHTML = `
+                    <span class="bg-rose-600 text-white text-[10px] px-1.5 py-0.5 rounded uppercase font-extrabold shadow-sm">SE</span>
+                    <select onchange="updateNestedIfCondition('${pathStr}', this.value)" class="bg-slate-900 text-rose-200 border border-rose-500/20 rounded p-1 text-[10px] outline-none">
+                        <option value="wall" ${cmd.condition==='wall'?'selected':''}>${t.condWall}</option>
+                        <option value="cat" ${cmd.condition==='cat'?'selected':''}>${t.condCat}</option>
+                        <option value="clear" ${cmd.condition==='clear'?'selected':''}>${t.condClear}</option>
+                    </select>
+                    <span class="text-rose-400 font-extrabold text-[10px]">➔</span>
+                    <select onchange="updateNestedIfAction('${pathStr}', this.value)" class="bg-slate-900 text-rose-200 border border-rose-500/20 rounded p-1 text-[10px] outline-none">
+                        <option value="move" ${cmd.action==='move'?'selected':''}>${t.actMove}</option>
+                        <option value="rotateLeft" ${cmd.action==='rotateLeft'?'selected':''}>${t.actLeft}</option>
+                        <option value="rotateRight" ${cmd.action==='rotateRight'?'selected':''}>${t.actRight}</option>
+                    </select>
+                `;
+                container.appendChild(configSection);
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'text-rose-400 hover:text-rose-500 font-bold ml-1 text-sm transition-colors';
+                deleteBtn.innerText = '✕';
+                deleteBtn.onclick = (e) => { e.stopPropagation(); removeNestedCommand(path); };
+                container.appendChild(deleteBtn);
+
+                return container;
+            } else {
+                const item = document.createElement('div');
+                item.className = 'bg-slate-900 text-slate-100 border border-slate-800 h-10 px-3.5 rounded-xl flex items-center gap-2 shadow-md cursor-pointer hover:border-slate-700 hover:bg-slate-850 transition-colors inline-flex';
+                item.id = `cmd-${pathStr}`;
+                
+                const leftS = document.createElement('div');
+                leftS.className = 'flex items-center gap-2 font-bold text-xs';
+                leftS.innerHTML = `${icons[cmd.type].replace('20', '16').replace('20', '16')} <span>${cmd.type === 'move' ? t.actMove : (cmd.type === 'rotateLeft' ? t.actLeft : t.actRight)}</span>`;
+                item.appendChild(leftS);
+
+                const xBtn = document.createElement('span');
+                xBtn.className = 'text-slate-500 hover:text-rose-400 font-bold text-xs ml-1.5';
+                xBtn.innerText = '✕';
+                item.appendChild(xBtn);
+                
+                item.onclick = (e) => { e.stopPropagation(); removeNestedCommand(path); };
+                return item;
+            }
+        }
+
+        function renderProgram() {
+            const list = document.getElementById('program-list');
+            list.innerHTML = '';
+            let count = 0;
+
+            program.forEach((cmd, i) => {
+                count++;
+                list.appendChild(createCommandDOM(cmd, [i]));
+            });
+            document.getElementById('block-count').innerText = count;
+        }
+
+        // --- MOTOR FÍSICO / DETECTORES DE CAMINHO ---
+        function checkAhead(lvl) {
+            let nx = mouseState.x;
+            let ny = mouseState.y;
+
+            if (mouseState.dir === 'up') ny--;
+            if (mouseState.dir === 'down') ny++;
+            if (mouseState.dir === 'left') nx--;
+            if (mouseState.dir === 'right') nx++;
+
+            const wall = lvl.walls.some(w => w[0] === nx && w[1] === ny);
+            const cat = lvl.cats.some(c => c[0] === nx && c[1] === ny);
+            const out = nx < 0 || ny < 0 || nx >= lvl.size || ny >= lvl.size;
+
+            return { nx, ny, wall, cat, out };
+        }
+
+        function expandProgram(cmdList, currentPath = []) {
+            let sequence = [];
+            cmdList.forEach((p, index) => {
+                const stepPath = [...currentPath, index].join(',');
+                if (typeof p === 'string') {
+                    sequence.push({ type: p, elementId: `cmd-${stepPath}` });
+                } else if (p.type === 'repeat') {
+                    const repCount = p.count || 2;
+                    for (let r = 0; r < repCount; r++) {
+                        sequence = sequence.concat(expandProgram(p.commands, [...currentPath, index]));
+                    }
+                } else if (p.type === 'if') {
+                    sequence.push({ type: 'if', condition: p.condition, action: p.action, elementId: `cmd-${stepPath}` });
+                } else {
+                    sequence.push({ type: p.type, elementId: `cmd-${stepPath}` });
+                }
+            });
+            return sequence;
+        }
+
+        // Executador de Algoritmos em Tempo Real
+        async function runProgram() {
+            if (isRunning || program.length === 0) return;
+            isRunning = true;
+            document.getElementById('run-btn').disabled = true;
+
+            const lvl = levels[currentLevelIndex];
+            const originalState = { ...mouseState };
+            let success = false;
+            const t = translations[currentLang];
+
+            // Resolve aninhamento ilimitado expandindo a árvore de comandos
+            let fullSequence = expandProgram(program);
+
+            for (let cmd of fullSequence) {
+                // Highlight visual do bloco sendo executado
+                const blockDOM = document.getElementById(cmd.elementId);
+                if (blockDOM) blockDOM.classList.add('executing-highlight');
+
+                await new Promise(r => setTimeout(r, 220));
+                
+                let actionToExecute = null;
+
+                if (cmd.type === 'if') {
+                    const ahead = checkAhead(lvl);
+                    let conditionMet = false;
+
+                    if (cmd.condition === 'wall' && (ahead.wall || ahead.out)) {
+                        conditionMet = true;
+                    } else if (cmd.condition === 'cat' && ahead.cat) {
+                        conditionMet = true;
+                    } else if (cmd.condition === 'clear' && !ahead.wall && !ahead.cat && !ahead.out) {
+                        conditionMet = true;
+                    }
+
+                    if (conditionMet) {
+                        actionToExecute = cmd.action;
+                    }
+                } else {
+                    actionToExecute = cmd.type;
+                }
+
+                if (actionToExecute) {
+                    if (actionToExecute === 'rotateLeft') {
+                        playSound('step');
+                        let idx = dirs.indexOf(mouseState.dir);
+                        mouseState.dir = dirs[(idx + 3) % 4];
+                    } else if (actionToExecute === 'rotateRight') {
+                        playSound('step');
+                        let idx = dirs.indexOf(mouseState.dir);
+                        mouseState.dir = dirs[(idx + 1) % 4];
+                    } else if (actionToExecute === 'move') {
+                        const ahead = checkAhead(lvl);
+
+                        if (ahead.wall || ahead.out || ahead.cat) {
+                            playSound('crash');
+                            if (blockDOM) blockDOM.classList.remove('executing-highlight');
+                            const msg = ahead.cat ? t.errorCat : t.errorWall;
+                            showModal('Oops!', msg, ahead.cat ? '😿' : '💥', t.tryAgainBtn, false);
+                            mouseState = { ...originalState };
+                            renderBoard();
+                            isRunning = false;
+                            document.getElementById('run-btn').disabled = false;
+                            return;
+                        }
+                        playSound('step');
+                        mouseState.x = ahead.nx;
+                        mouseState.y = ahead.ny;
+                    }
+                    renderBoard();
+                }
+
+                if (blockDOM) blockDOM.classList.remove('executing-highlight');
+
+                if (mouseState.x === lvl.cheese[0] && mouseState.y === lvl.cheese[1]) {
+                    success = true;
+                    break;
+                }
+            }
+
+            if (success) {
+                playSound('success');
+                const usedBlocks = parseInt(document.getElementById('block-count').innerText);
+                
+                // Bonificação extrema por otimização real de código
+                let efficiencyBonus = 0;
+                if (usedBlocks <= lvl.minBlocks) {
+                    efficiencyBonus = 150;
+                } else {
+                    efficiencyBonus = Math.max(0, (lvl.minBlocks * 1.5 - usedBlocks) * 15);
+                }
+
+                const levelPoints = Math.round(100 + efficiencyBonus);
+                totalScore += levelPoints;
+                document.getElementById('score-display').innerText = totalScore;
+                await new Promise(r => setTimeout(r, 400));
+                showModal(t.winLevelTitle, `${t.winLevelText}${levelPoints}`, '🧀', t.nextLevelBtn, true);
+            } else {
+                playSound('crash');
+                showModal(t.tryAgainTitle, t.tryAgainText, '🐭', t.tryAgainBtn, false);
+                mouseState = { ...originalState };
+                renderBoard();
+            }
+
+            isRunning = false;
+            document.getElementById('run-btn').disabled = false;
+        }
+
+        // --- GERENCIAMENTO DE INTERFACE E MODAIS ---
+        function showModal(title, text, emoji, btnText, isSuccess, isFinal = false) {
+            const modal = document.getElementById('modal');
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-text').innerText = text;
+            document.getElementById('modal-emoji').innerText = emoji;
+            document.getElementById('modal-btn').innerText = btnText;
+            modal.dataset.success = isSuccess;
+            modal.dataset.final = isFinal;
+            document.getElementById('name-input-container').classList.toggle('hidden', !isFinal);
+            modal.classList.remove('hidden');
+        }
+
+        async function handleModalBtn() {
+            playSound('click');
+            const modal = document.getElementById('modal');
+            const isSuccess = modal.dataset.success === 'true';
+            const isFinal = modal.dataset.final === 'true';
+
+            if (isFinal) {
+                const name = document.getElementById('player-name').value.trim();
+                if (!name) {
+                    document.getElementById('player-name').classList.add('border-rose-500');
+                    return;
+                }
+                modal.classList.add('hidden');
+                await saveScore(name, totalScore);
+                showSeal(name);
+                return;
+            }
+
+            modal.classList.add('hidden');
+            if (isSuccess) {
+                currentLevelIndex++;
+                initLevel();
+            }
+        }
+
+        function showSeal(name) {
+            playSound('victory');
+            document.getElementById('main-game').classList.add('hidden');
+            document.getElementById('seal-screen').classList.remove('hidden');
+            
+            const t = translations[currentLang];
+            document.getElementById('seal-welcome').innerText = currentLang === 'pt' 
+                ? `Certificamos que o desenvolvedor ${name} concluiu todos os 15 desafios de lógica avançada do LogiMouse 3 com eficiência máxima.`
+                : currentLang === 'es'
+                    ? `Certificamos que el desarrollador ${name} completó con éxito todos los desafíos avanzados de LogiMouse 3 con máxima eficiencia.`
+                    : `We certify that the developer ${name} successfully completed all highly complex logic challenges of LogiMouse 3 with maximum efficiency.`;
+            
+            document.getElementById('final-score').innerText = totalScore;
+        }
+
+        // Globalização das funções dinâmicas
+        window.changeLanguage = changeLanguage;
+        window.initLevel = initLevel;
+        window.addCommand = addCommand;
+        window.addIfCommand = addIfCommand;
+        window.toggleRepeat = toggleRepeat;
+        window.closeActiveRepeat = closeActiveRepeat;
+        window.clearProgram = clearProgram;
+        window.updateNestedRepeatCount = updateNestedRepeatCount;
+        window.updateNestedIfCondition = updateNestedIfCondition;
+        window.updateNestedIfAction = updateNestedIfAction;
+        window.removeNestedCommand = removeNestedCommand;
+        window.runProgram = runProgram;
+        window.handleModalBtn = handleModalBtn;
+
+        window.onload = async () => {
+            await authenticateAndLoad();
+            changeLanguage('pt');
+        };
+    </script>
+</body>
+</html>
